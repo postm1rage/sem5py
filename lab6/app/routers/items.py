@@ -13,6 +13,12 @@ class Item(BaseModel):
 fake_db = {1: {"name": "Foo", "price": 50.2}}
 
 
+def check_unique_name(name: str, exclude_id: int | None = None):
+    for item_id, item in fake_db.items():
+        if item_id != exclude_id and item["name"].strip().casefold() == name.strip().casefold():
+            raise HTTPException(status_code=409, detail="Item name already exists")
+
+
 @router.get("/{item_id}", summary="Получить товар", description="Поиск товара по ID.")
 def read_item(
     item_id: int = Path(..., title="ID товара", ge=1),
@@ -25,4 +31,16 @@ def read_item(
 
 @router.post("/", response_model=Item, summary="Создать товар")
 def create_item(item: Item):
+    check_unique_name(item.name)
+    item_id = max(fake_db, default=0) + 1
+    fake_db[item_id] = item.model_dump()
+    return item
+
+
+@router.put("/{item_id}", response_model=Item, summary="Обновить товар")
+def update_item(item: Item, item_id: int = Path(..., title="ID товара", ge=1)):
+    if item_id not in fake_db:
+        raise HTTPException(status_code=404, detail="Item not found")
+    check_unique_name(item.name, exclude_id=item_id)
+    fake_db[item_id] = item.model_dump()
     return item
